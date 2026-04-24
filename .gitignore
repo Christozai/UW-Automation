@@ -1,0 +1,9 @@
+# Virtual envs & PyInstaller artifacts
+.venv/
+myenv/
+installer/
+# python_embedded/
+
+# Python cache
+__pycache__/
+*.py[cod]
