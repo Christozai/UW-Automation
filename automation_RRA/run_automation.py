@@ -2,7 +2,7 @@ from syntax.main import main
 import time
 import datetime
 
-input_path = r"C:\Users\CRISTO.CRISTO\OneDrive - Zurich APAC\Input Sheet RRA_3M.xlsx"
+input_path = r"C:\Users\CRISTO.CRISTO\OneDrive - Zurich APAC\Folder RRA\6M\Input Sheet RRA_6M.xlsx"
 
 if __name__ == "__main__":
     print("🚀 Starting program...")
