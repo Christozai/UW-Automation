@@ -3,9 +3,7 @@ import numpy as np
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import multiprocessing
 
-
 def read_data(file_path_data, file_path_input):
-    """Membaca semua data yang diperlukan"""
     data = pd.read_excel(file_path_data, sheet_name='sheet1', engine='openpyxl')
     previous = pd.read_excel(file_path_input, sheet_name='Previous', engine='openpyxl')
     RCSA = pd.read_excel(file_path_input, sheet_name='RCSA', engine='openpyxl')
@@ -22,9 +20,6 @@ def process_final_data(data, previous, input_year, mapping_ojk_naics, RCSA):
     import pandas as pd
     import numpy as np
 
-    # =====================
-    # MERGE & BASIC
-    # =====================
     final = pd.merge(data, previous, on='ANO', how='left')
 
     cols = final.columns.tolist()
@@ -44,9 +39,6 @@ def process_final_data(data, previous, input_year, mapping_ojk_naics, RCSA):
     cols.insert(3, cols.pop(cols.index("Policy Status")))
     final = final[cols]
 
-    # =====================
-    # EXTRA COLUMN
-    # =====================
     final['TSI ZAI'] = final['AMOUNT TSI SHARE ADIRA']
     final['TSI Z'] = np.nan
     final['TZI IPZ'] = np.nan
@@ -62,9 +54,6 @@ def process_final_data(data, previous, input_year, mapping_ojk_naics, RCSA):
         'RB', 'RC'
     )
 
-    # =====================
-    # NAICS
-    # =====================
     mapping_ojk_naics['OJK Code'] = mapping_ojk_naics['OJK Code'].str.replace(r'\s*\([^)]+\)', '', regex=True)
     mapping_ojk_naics['NAICS Code'] = mapping_ojk_naics['NAICS Code'].str.replace(r'\s*\([^)]+\)', '', regex=True)
     final['OKUPASI_CODE'] = final['OKUPASI_CODE'].str.replace(r'\s*\([^)]+\)', '', regex=True)
@@ -72,9 +61,6 @@ def process_final_data(data, previous, input_year, mapping_ojk_naics, RCSA):
     mapping = dict(zip(mapping_ojk_naics["OJK Code"], mapping_ojk_naics["NAICS Code"]))
     final["NAICS Code"] = final["OKUPASI_CODE"].map(mapping)
 
-    # =====================
-    # YEAR
-    # =====================
     col_name = f"Year {input_year}/Other Than {input_year}"
     final[col_name] = np.where(
         pd.to_datetime(final["StartDate"], errors="coerce").dt.year == int(input_year),
@@ -82,23 +68,16 @@ def process_final_data(data, previous, input_year, mapping_ojk_naics, RCSA):
         f"Other than {input_year}"
     )
 
-    # =====================
-    # SHARIA
-    # =====================
     final["Sharia/Conven"] = np.where(
         final["TOC"].astype(str).str.contains(r"Sharia|Syariah", case=False, regex=True, na=False),
         "Sharia", "Conven"
     )
 
-    # =====================
-    # KEYWORDS
-    # =====================
     STOPWORDS = {
         "jl","jalan","rt","rw","no","blok","kec","kel",
         "kab","prov","indonesia","lantai","unit","floor","lt"
     }
 
-    # ✅ tambahan khusus perumahan
     PERUM_STOP = {"perumahan", "perum", "perumn"}
 
     BUILDING_KEYWORDS = {
@@ -116,9 +95,6 @@ def process_final_data(data, previous, input_year, mapping_ojk_naics, RCSA):
         "convention","convention center","exhibition","hall","super block"
     }
 
-    # =====================
-    # NAME CONTAIN & CLEAR NAME
-    # =====================
     def contains_building_keyword(text):
         if pd.isna(text):
             return ""
@@ -151,9 +127,6 @@ def process_final_data(data, previous, input_year, mapping_ojk_naics, RCSA):
     final["Name_Contain"] = final["LocationOfRisk"].apply(contains_building_keyword)
     final["Clear_Name"] = final["Name_Contain"].apply(extract_clear_name)
 
-    # =====================
-    # MATCH BUILDING (LOGIC TETAP ✅)
-    # =====================
     def tokenize(text):
         if pd.isna(text) or text == "":
             return set()
@@ -211,9 +184,6 @@ def process_final_data(data, previous, input_year, mapping_ojk_naics, RCSA):
     print("Processing Building Mapping...")
     final["Building_Name"] = final["Clear_Name"].apply(match_building_strict)
 
-    # =====================
-    # FIX ORDER
-    # =====================
     cols = final.columns.tolist()
     cols.remove("Name_Contain")
     cols.remove("Clear_Name")
@@ -223,18 +193,13 @@ def process_final_data(data, previous, input_year, mapping_ojk_naics, RCSA):
 
     final = final[cols]
 
-    # =====================
-    # COORDINATE ✅ SAFEGUARD
-    # =====================
     rcsa_map = dict(zip(rcsa_desc, rcsa_coord))
 
     final['Building_Coordinate'] = final['Building_Name'].apply(
         lambda x: rcsa_map[x] if x != "" and x in rcsa_map else ""
     )
 
-    # =====================
-    # COMPARE
-    # =====================
+
     def compare_coord(row):
         if row['Building_Name'] == "":
             return ""
@@ -253,7 +218,6 @@ def process_final_data(data, previous, input_year, mapping_ojk_naics, RCSA):
 
 
 def add_rcsa_classification(rc, RCSA):
-    """Tambahkan kolom RCSA/NON-RCSA pada data RC"""
     rc_key = rc["RISK COORDINATE DESCRIPTION"].astype(str).str.strip()
     rcsa_key = RCSA["RISK COORDINATE"].astype(str).str.strip()
     
@@ -272,7 +236,6 @@ def add_rcsa_classification(rc, RCSA):
 
 
 def create_summary_table(df, column_list, group_col, num_cols):
-    """Membuat summary table dengan Grand Total"""
     result = (
         df[column_list]
         .groupby(group_col, as_index=False)
@@ -293,7 +256,6 @@ def create_summary_table(df, column_list, group_col, num_cols):
 
 
 def process_rc_category(rc, col_name, input_year, rcsa_status, year_filter, sharia_conven):
-    """Process satu kategori RC"""
     column = ['RISK COORDINATE DESCRIPTION', 'TREATY ZAI', 'SURPLUS 1-AMOUNT']
     num_cols = ["TREATY ZAI", "SURPLUS 1-AMOUNT"]
     
@@ -307,7 +269,6 @@ def process_rc_category(rc, col_name, input_year, rcsa_status, year_filter, shar
 
 
 def process_rb_category(rb, col_name, year_filter, sharia_conven):
-    """Process satu kategori RB"""
     column_rb = ['DESCRIPTION', 'TREATY ZAI', 'SURPLUS 1-AMOUNT']
     num_cols = ["TREATY ZAI", "SURPLUS 1-AMOUNT"]
     
