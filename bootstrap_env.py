@@ -91,7 +91,7 @@ def main():
         'wheel', 'setuptools', 'tzdata', 'six',
         'python_dateutil', 'pytz', 'et_xmlfile',
         'openpyxl', 'xlsxwriter', 'numpy', 'pandas',
-        'pywin32', 'xlwings'
+        'pywin32', 'xlwings', 'scikit_learn', 'joblib','scipy', 'threadpoolctl', 'narwhals'
     ]
 
     installed = set()
